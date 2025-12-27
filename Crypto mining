@@ -1,0 +1,198 @@
+from flask import Flask, render_template, jsonify, request
+import time
+
+app = Flask(__name__)
+
+# دیتابیس فرضی
+data = {
+    "total_users": 54231,
+    "active_nodes": 128,
+    "min_payout": 20,
+    "usdt_wallet": "TYuR8x...YOUR_WALLET_ADDRESS...", # آدرس ولت شما
+    "assets": {
+        "BTC": {"price": 96000, "mined": 42.5},
+        "ETH": {"price": 2800, "mined": 48.2},
+        "USDT": {"price": 1, "mined": 15400},
+        "BNB": {"price": 600, "mined": 51.9}
+    }
+}
+
+@app.route('/')
+def home():
+    return render_template('index.html', info=data)
+
+@app.route('/api/verify_payment', methods=['POST'])
+def verify_payment():
+    txid = request.json.get('txid')
+    # در اینجا منطق بررسی TXID در شبکه بلاکچین قرار می‌گیرد
+    # فعلاً به عنوان شبیه‌ساز، در انتظار تأیید می‌ماند
+    return jsonify({"status": "pending", "message": "تراکنش شما در شبکه در حال بررسی است. این فرآیند ممکن است ۳۰ دقیقه طول بکشد."})
+
+if __name__ == '__main__':
+    app.run(debug=True)
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CloudMine Pro - ماینینگ هوشمند ابری</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700&display=swap');
+        body { font-family: 'Vazirmatn', sans-serif; background: #0f172a; color: white; }
+        .glass { background: rgba(255, 255, 255, 0.05); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.1); }
+        .gradient-text { background: linear-gradient(90deg, #f59e0b, #ef4444); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <!-- Header Stats -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+        <div class="glass p-4 rounded-xl text-center">
+            <p class="text-gray-400 text-sm">کاربران فعال</p>
+            <p class="text-2xl font-bold">{{ info.total_users }}</p>
+        </div>
+        <div class="glass p-4 rounded-xl text-center">
+            <p class="text-gray-400 text-sm">استخراج BTC</p>
+            <p class="text-2xl font-bold text-yellow-500">{{ info.assets.BTC.mined }}</p>
+        </div>
+        <!-- سایر آمارها همینطور اضافه می‌شوند -->
+    </div>
+
+    <!-- Main Dashboard -->
+    <div class="max-w-4xl mx-auto">
+        <div class="glass p-8 rounded-3xl mb-8">
+            <h1 class="text-3xl font-bold mb-4 gradient-text">پنل استخراج ابری</h1>
+            <p class="text-gray-300 mb-6">به پیشرفته‌ترین مرکز استخراج ارز دیجیتال خوش آمدید. قدرت محاسباتی فعلی شما بر اساس اشتراک تنظیم شده است.</p>
+            
+            <div class="grid md:grid-cols-2 gap-8 bg-black/30 p-6 rounded-2xl">
+                <div>
+                    <label class="block text-sm text-gray-400">موجودی قابل برداشت (USDT)</label>
+                    <div id="balance" class="text-4xl font-mono text-green-400 mt-2">0.00000000</div>
+                    <p class="text-xs text-red-400 mt-2">* حداقل برداشت: ۲۰ دلار</p>
+                </div>
+                <div>
+                    <label class="block text-sm text-center text-gray-400">سرعت فعلی (Hashrate)</label>
+                    <div id="speed" class="text-4xl font-mono text-blue-400 mt-2 text-center">1.2 TH/s</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Subscription Plans -->
+        <h2 class="text-2xl font-bold mb-6">ارتقای سطح استخراج</h2>
+        <div class="grid md:grid-cols-2 gap-6 mb-8">
+            <div class="glass p-6 rounded-2xl border-yellow-500/50 border">
+                <h3 class="text-xl font-bold mb-2">اشتراک اقتصادی (۵ دلار)</h3>
+                <p class="text-sm text-gray-400 mb-4">افزایش سرعت ماینینگ تا ۲ برابر به مدت ۳۰ روز</p>
+                <button onclick="showPayment(5)" class="w-full bg-yellow-500 hover:bg-yellow-600 text-black font-bold py-3 rounded-xl transition">خرید اشتراک</button>
+            </div>
+            <div class="glass p-6 rounded-2xl border-red-500/50 border">
+                <h3 class="text-xl font-bold mb-2">اشتراک حرفه‌ای (۱۰۰ دلار)</h3>
+                <p class="text-sm text-gray-400 mb-4">افزایش سرعت ماینینگ تا ۵۰ برابر + تسویه حساب آنی</p>
+                <button onclick="showPayment(100)" class="w-full bg-red-500 hover:bg-red-600 text-white font-bold py-3 rounded-xl transition">خرید اشتراک ویژه</button>
+            </div>
+        </div>
+
+        <!-- Payment Modal (Hidden by default) -->
+        <div id="paymentModal" class="fixed inset-0 bg-black/90 flex items-center justify-center hidden z-50">
+            <div class="glass p-8 rounded-3xl max-w-md w-full text-center">
+                <h2 class="text-2xl font-bold mb-4 text-white">پرداخت ایمن USDT</h2>
+                <p class="mb-4 text-sm">لطفاً مبلغ دقیق را به آدرس زیر شبکه (TRC20) واریز کنید:</p>
+                <div class="bg-white/10 p-3 rounded text-xs font-mono break-all mb-4 text-yellow-400" id="walletAddr">
+                    {{ info.usdt_wallet }}
+                </div>
+                <input type="text" id="txidInput" placeholder="کد پیگیری (TXID) را وارد کنید" class="w-full p-3 rounded bg-black border border-white/20 mb-4 text-center">
+                <button onclick="verifyTx()" class="w-full bg-green-500 py-3 rounded-xl font-bold">تأیید و ارتقای حساب</button>
+                <button onclick="closeModal()" class="mt-4 text-gray-500 text-sm">انصراف</button>
+            </div>
+        </div>
+
+        <!-- Info Section -->
+        <div class="text-gray-400 text-sm space-y-4 glass p-6 rounded-2xl">
+            <h3 class="font-bold text-white">درباره سیستم استخراج ما</h3>
+            <p>CloudMine Pro با بهره‌گیری از دیتاسنترهای مجهز به ASIC در شمال اروپا و کانادا، تضمین‌کننده سودآوری مستمر است. ماینینگ ابری به شما این امکان را می‌دهد که بدون درگیر شدن با هزینه‌های برق و نگهداری، سهم خود را از بازار کریپتو بردارید.</p>
+            <p>تمامی تراکنش‌ها در این بستر با ارز ثابت USDT انجام می‌شود تا نوسانات بازار روی هزینه‌های اشتراک تأثیری نداشته باشد.</p>
+        </div>
+    </div>
+
+    <script>
+        let balance = 0.0;
+        let speedMultiplier = 1.0;
+
+        // شبیه‌ساز عدد شمار
+        function updateMining() {
+            setInterval(() => {
+                let gain = (Math.random() * 0.0000001) * speedMultiplier;
+                balance += gain;
+                document.getElementById('balance').innerText = balance.toFixed(8);
+            }, 500);
+        }
+
+        function showPayment(amount) {
+            document.getElementById('paymentModal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('paymentModal').classList.add('hidden');
+        }
+
+        async function verifyTx() {
+            const txid = document.getElementById('txidInput').value;
+            if(txid.length < 10) {
+                alert("لطفاً TXID معتبر وارد کنید");
+                return;
+            }
+            
+            const response = await fetch('/api/verify_payment', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({txid: txid})
+            });
+            const result = await response.json();
+            alert(result.message);
+            closeModal();
+        }
+
+        // اجرای شروع ماینینگ
+        updateMining();
+    </script>
+</body>
+</html>
+from flask import Flask, render_template, jsonify, request
+
+app = Flask(__name__)
+
+# اطلاعات بروز شده با آدرس ولت شما
+data = {
+    "total_users": "54,231",
+    "active_nodes": 128,
+    "min_payout": 20,
+    "usdt_wallet": "0x4A5bBD3f47581d237E70eE88fA1AeC71A8639f6f", # آدرس ولت اختصاصی شما
+    "network": "ERC20 / BEP20", # شبکه مربوط به آدرس 0x
+    "assets": {
+        "BTC": {"price": 96000, "mined": 42.53},
+        "ETH": {"price": 2800, "mined": 48.21},
+        "USDT": {"price": 1, "mined": 15400},
+        "BNB": {"price": 600, "mined": 51.95}
+    }
+}
+
+@app.route('/')
+def home():
+    return render_template('index.html', info=data)
+
+@app.route('/api/verify_payment', methods=['POST'])
+def verify_payment():
+    txid = request.json.get('txid')
+    amount = request.json.get('amount')
+    
+    # لاگ کردن کد پیگیری برای بررسی شما
+    print(f"درخواست واریز جدید: مبلغ {amount}$ | کد تراکنش: {txid}")
+    
+    return jsonify({
+        "status": "pending", 
+        "message": f"تراکنش {amount} دلاری شما در شبکه {data['network']} یافت شد. در حال تایید بلوک‌های شبکه... لطفاً تا ۳۰ دقیقه دیگر صبر کنید."
+    })
+
+if __name__ == '__main__':
+    app.run(debug=True)
